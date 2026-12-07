@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Preposition Sketch Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper-bg: #fdfbf7;
+      --desk-bg: #f3efe6;
+      --ink-dark: #1e293b;
+    }
+
+    * {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    body {
+      font-family: 'Fredoka', sans-serif;
+      background-color: var(--desk-bg);
+      background-image: radial-gradient(#dcd5c7 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: var(--ink-dark);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Flashcard pop animation */
+    @keyframes flashPop {
+      0% {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.97);
+      }
+      60% {
+        opacity: 1;
+        transform: translateY(2px) scale(1.01);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .animate-flash {
+      animation: flashPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Subtle paper grid pattern on canvas container */
+    .canvas-paper {
+      background-color: #faf9f6;
+      background-image: radial-gradient(#cbd5e1 1.15px, transparent 1.15px);
+      background-size: 24px 24px;
+    }
+
+    /* Custom scrollbar for toolbar on small screens */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Tool button active state */
+    .tool-btn {
+      transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .tool-btn:active {
+      transform: scale(0.94);
+    }
+    .tool-btn.active {
+      background-color: #fef3c7;
+      border-color: #f59e0b;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.22);
+      transform: translateX(-2px);
+    }
+
+    .swatch-btn {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .swatch-btn:hover {
+      transform: scale(1.1);
+    }
+    .swatch-btn.active {
+      transform: scale(1.15);
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #1e293b;
+    }
+
+    /* Confetti burst animation */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+  <!-- TOP FLASHCARD HEADER -->
+  <header class="w-full px-3 pt-3 pb-2 md:px-6 md:pt-4 flex-shrink-0 z-10">
+    <div class="max-w-7xl mx-auto bg-white/95 backdrop-blur border-2 border-amber-200/80 rounded-2xl shadow-md px-4 py-3 md:px-6 md:py-3.5 flex items-center justify-between gap-3">
+      
+      <!-- Left: Slim 10-Segment Visual Progress Bar -->
+      <div class="w-20 sm:w-32 md:w-40 flex-shrink-0">
+        <div id="progressSegments" class="grid grid-cols-10 gap-1 h-2">
+          <!-- 10 visual segments populated by JS -->
+        </div>
+      </div>
+
+      <!-- Center: Flashed Sentence Banner (ONLY visible text in the UI) -->
+      <div class="flex-1 text-center px-2">
+        <div id="sentenceContainer" class="inline-block">
+          <h1 id="sentenceText" class="font-display text-xl sm:text-2xl md:text-3xl font-bold text-slate-800 tracking-tight"></h1>
+        </div>
+      </div>
+
+      <!-- Right: Icon-Only Next / Finish Button -->
+      <div class="flex items-center flex-shrink-0">
+        <button id="nextBtn" aria-label="Next" class="w-11 h-11 md:w-12 md:h-12 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white shadow-md shadow-emerald-500/20 flex items-center justify-center transition cursor-pointer">
+          <svg id="nextIconArrow" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14"/>
+            <path d="m12 5 7 7-7 7"/>
+          </svg>
+          <svg id="nextIconCheck" xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE: CANVAS + RIGHT TOOL DOCK -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-3 pb-3 md:px-6 md:pb-5 flex flex-col md:flex-row gap-3 md:gap-4 overflow-hidden">
+    
+    <!-- LEFT/CENTER: DRAWING CANVAS FIELD -->
+    <section id="canvasWrapper" class="relative flex-1 h-full rounded-2xl canvas-paper border-2 border-slate-300/90 shadow-lg overflow-hidden cursor-crosshair">
+      <!-- Subtle Corner Tape Decorations -->
+      <div class="pointer-events-none absolute top-0 left-0 w-10 h-10 border-t-4 border-l-4 border-amber-300/60 rounded-tl-xl"></div>
+      <div class="pointer-events-none absolute top-0 right-0 w-10 h-10 border-t-4 border-r-4 border-amber-300/60 rounded-tr-xl"></div>
+      <div class="pointer-events-none absolute bottom-0 left-0 w-10 h-10 border-b-4 border-l-4 border-amber-300/60 rounded-bl-xl"></div>
+      <div class="pointer-events-none absolute bottom-0 right-0 w-10 h-10 border-b-4 border-r-4 border-amber-300/60 rounded-br-xl"></div>
+
+      <!-- Interactive HTML5 Canvas -->
+      <canvas id="drawingCanvas" class="block w-full h-full touch-none"></canvas>
+    </section>
+
+    <!-- RIGHT-HAND VERTICAL TOOL DOCK (100% Pure SVG Icons) -->
+    <aside class="w-full md:w-28 lg:w-32 flex-shrink-0 bg-white/95 backdrop-blur border-2 border-slate-200 rounded-2xl shadow-lg p-2.5 md:p-3 flex flex-row md:flex-col justify-between items-center gap-2.5 md:gap-3 overflow-x-auto md:overflow-y-auto no-scrollbar">
+      
+      <!-- 1. DRAWING TOOLS (Pencil, Crayon, Pen, Eraser) -->
+      <div class="grid grid-cols-4 md:grid-cols-2 gap-1.5 flex-shrink-0 w-auto md:w-full">
+        
+        <!-- Pencil Tool -->
+        <button data-tool="pencil" aria-label="Pencil" class="tool-btn active flex items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50/70 hover:bg-slate-100 cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+            <path d="m15 5 4 4"/>
+          </svg>
+        </button>
+
+        <!-- Crayon Tool -->
+        <button data-tool="crayon" aria-label="Crayon" class="tool-btn flex items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50/70 hover:bg-slate-100 cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-orange-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m14.5 3.5 6 6L8 22H2v-6L14.5 3.5z"/>
+            <path d="m12 6 6 6"/>
+            <path d="m5 13 6 6"/>
+          </svg>
+        </button>
+
+        <!-- Pen Tool -->
+        <button data-tool="pen" aria-label="Pen" class="tool-btn flex items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50/70 hover:bg-slate-100 cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m12 19 7-7 3 3-7 7-3-3z"/>
+            <path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+            <path d="m2 2 7.586 7.586"/>
+            <circle cx="11" cy="11" r="2"/>
+          </svg>
+        </button>
+
+        <!-- Eraser Tool -->
+        <button data-tool="eraser" aria-label="Eraser" class="tool-btn flex items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-slate-50/70 hover:bg-slate-100 cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/>
+            <path d="M22 21H7"/>
+            <path d="m5 11 9 9"/>
+          </svg>
+        </button>
+
+      </div>
+
+      <!-- 2. BRUSH SIZE SELECTOR (3 Visual Circular SVG Dot Buttons) -->
+      <div class="flex items-center justify-between gap-1 bg-slate-100 p-1 rounded-xl flex-shrink-0 border-l md:border-l-0 md:border-t border-slate-200 pl-2 md:pl-1 md:mt-0.5 w-auto md:w-full">
+        <button data-size="small" aria-label="Small stroke" class="size-btn flex-1 py-2 px-1.5 rounded-lg text-slate-600 hover:bg-white/60 flex items-center justify-center cursor-pointer transition">
+          <svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="2.2"/></svg>
+        </button>
+        <button data-size="medium" aria-label="Medium stroke" class="size-btn active flex-1 py-2 px-1.5 rounded-lg bg-white text-slate-900 shadow-sm flex items-center justify-center cursor-pointer transition">
+          <svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="4.2"/></svg>
+        </button>
+        <button data-size="large" aria-label="Large stroke" class="size-btn flex-1 py-2 px-1.5 rounded-lg text-slate-600 hover:bg-white/60 flex items-center justify-center cursor-pointer transition">
+          <svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="6.5"/></svg>
+        </button>
+      </div>
+
+      <!-- 3. COLOR PALETTE -->
+      <div id="colorPalette" class="grid grid-cols-6 md:grid-cols-2 gap-1.5 items-center justify-items-center flex-shrink-0 border-l md:border-l-0 md:border-t border-slate-200 pl-2.5 md:pl-0 md:pt-2.5 w-auto md:w-full">
+        <!-- Swatches injected by JS + Custom Color Picker with SVG icon -->
+      </div>
+
+      <!-- 4. UTILITY ACTIONS (Undo, Clear, Fullscreen Toggle) -->
+      <div class="grid grid-cols-3 md:grid-cols-2 gap-1.5 flex-shrink-0 border-l md:border-l-0 md:border-t border-slate-200 pl-2.5 md:pl-0 md:pt-2.5 mt-0 md:mt-auto w-auto md:w-full">
+        <button id="undoBtn" aria-label="Undo" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 flex items-center justify-center cursor-pointer transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button id="clearBtn" aria-label="Clear canvas" class="p-2.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 active:scale-95 text-rose-600 flex items-center justify-center cursor-pointer transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+        </button>
+        <button id="fullscreenBtn" aria-label="Toggle fullscreen" class="md:col-span-2 p-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 active:scale-95 text-indigo-700 flex items-center justify-center cursor-pointer transition">
+          <!-- Enter Fullscreen Icon -->
+          <svg id="fsEnterIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"/>
+            <polyline points="9 21 3 21 3 15"/>
+            <line x1="21" y1="3" x2="14" y2="10"/>
+            <line x1="3" y1="21" x2="10" y2="14"/>
+          </svg>
+          <!-- Exit Fullscreen Icon -->
+          <svg id="fsExitIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 14 10 14 10 20"/>
+            <polyline points="20 10 14 10 14 4"/>
+            <line x1="14" y1="10" x2="21" y2="3"/>
+            <line x1="3" y1="21" x2="10" y2="14"/>
+          </svg>
+        </button>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- ICON-ONLY CLEAR CONFIRMATION MODAL -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-200 flex flex-col items-center gap-4 animate-flash">
+      <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+      </div>
+      <div class="flex gap-3 w-full">
+        <button id="cancelClearBtn" aria-label="Cancel" class="flex-1 py-3 rounded-xl border-2 border-slate-200 text-slate-600 hover:bg-slate-50 active:scale-95 flex items-center justify-center cursor-pointer transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+        <button id="confirmClearBtn" aria-label="Confirm clear" class="flex-1 py-3 rounded-xl bg-rose-500 hover:bg-rose-600 active:scale-95 text-white shadow-sm flex items-center justify-center cursor-pointer transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CELEBRATORY COMPLETION MODAL (Sentences Only + Pure SVG Action Icons) -->
+  <div id="completionModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-4xl w-full shadow-2xl border-2 border-amber-200 overflow-hidden my-auto animate-flash">
+      
+      <!-- Modal Body: Preview Image + 10 Sentences List -->
+      <div class="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center max-h-[78vh] overflow-y-auto">
+        
+        <!-- Finished Artwork Snapshot -->
+        <div class="lg:col-span-7">
+          <div class="rounded-2xl border-2 border-slate-200 bg-white p-2 shadow-inner">
+            <img id="finalArtworkImg" src="" alt="" class="w-full h-auto rounded-xl object-contain bg-white" />
+          </div>
+        </div>
+
+        <!-- Ordered List of All 10 Illustrated Sentences (Sentence text only) -->
+        <div class="lg:col-span-5 bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 max-h-[55vh] overflow-y-auto">
+          <ul id="completedSentenceList" class="space-y-1.5 text-xs sm:text-sm font-medium text-slate-700">
+            <!-- Populated dynamically with sentence text only -->
+          </ul>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer Actions (Icon-Only: Back to Canvas, Download PNG, Replay/Shuffle) -->
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
+        <button id="closeCompletionBtn" aria-label="Back to canvas" class="w-12 h-12 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-100 active:scale-95 text-slate-600 flex items-center justify-center transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </button>
+
+        <div class="flex items-center gap-3">
+          <button id="downloadBtn" aria-label="Download PNG" class="w-12 h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md shadow-indigo-500/20 flex items-center justify-center transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+          </button>
+          <button id="playAgainBtn" aria-label="Replay" class="w-12 h-12 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white shadow-md shadow-emerald-500/20 flex items-center justify-center transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Preposition Sketch Studio
+     * Minimalist SVG-Only Interactive HTML5 Canvas Drawing Game
+     */
+
+    // --- 1. SENTENCE DATA & SHUFFLE LOGIC ---
+    const BASE_SENTENCES = [
+      "The book is in the box.",
+      "The pencil is on the table.",
+      "The eraser is under the chair.",
+      "The marker is behind the box.",
+      "The pen is in front of the book.",
+      "The ruler is between the two books.",
+      "The chair is beside the desk.",
+      "The box is behind the chair.",
+      "The pencil is between the marker and the pen.",
+      "The book is beside the ruler."
+    ];
+
+    const PREPOSITION_PHRASES = [
+      "in front of",
+      "between",
+      "behind",
+      "beside",
+      "under",
+      "on",
+      "in"
+    ];
+
+    let shuffledSentences = [];
+    let currentPromptIndex = 0;
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function formatSentenceWithHighlight(sentence) {
+      let formatted = sentence;
+      for (const prep of PREPOSITION_PHRASES) {
+        const regex = new RegExp(`\\b(${prep})\\b`, 'i');
+        if (regex.test(formatted)) {
+          formatted = formatted.replace(
+            regex,
+            '<span class="text-indigo-600 underline decoration-amber-400 decoration-4 underline-offset-4">$1</span>'
+          );
+          break;
+        }
+      }
+      return formatted;
+    }
+
+    // --- 2. COLOR PALETTE & TOOL STATE ---
+    const COLOR_SWATCHES = [
+      "#1e293b",
+      "#78350f",
+      "#dc2626",
+      "#ea580c",
+      "#eab308",
+      "#16a34a",
+      "#2563eb",
+      "#9333ea",
+      "#ec4899",
+      "#64748b"
+    ];
+
+    const BRUSH_SIZES = {
+      small: { pencil: 1.5, crayon: 6, pen: 2.5, eraser: 14 },
+      medium: { pencil: 3, crayon: 12, pen: 5, eraser: 26 },
+      large: { pencil: 5.5, crayon: 20, pen: 10, eraser: 44 }
+    };
+
+    const state = {
+      tool: "pencil",
+      size: "medium",
+      color: "#1e293b",
+      isDrawing: false,
+      lastX: 0,
+      lastY: 0,
+      undoStack: [],
+      pseudoFullscreen: false
+    };
+
+    // --- 3. DOM REFERENCES ---
+    const canvas = document.getElementById("drawingCanvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const canvasWrapper = document.getElementById("canvasWrapper");
+
+    const progressSegments = document.getElementById("progressSegments");
+    const sentenceContainer = document.getElementById("sentenceContainer");
+    const sentenceText = document.getElementById("sentenceText");
+
+    const nextBtn = document.getElementById("nextBtn");
+    const nextIconArrow = document.getElementById("nextIconArrow");
+    const nextIconCheck = document.getElementById("nextIconCheck");
+
+    const colorPaletteEl = document.getElementById("colorPalette");
+
+    const undoBtn = document.getElementById("undoBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
+    const fsEnterIcon = document.getElementById("fsEnterIcon");
+    const fsExitIcon = document.getElementById("fsExitIcon");
+
+    const confirmModal = document.getElementById("confirmModal");
+    const cancelClearBtn = document.getElementById("cancelClearBtn");
+    const confirmClearBtn = document.getElementById("confirmClearBtn");
+
+    const completionModal = document.getElementById("completionModal");
+    const finalArtworkImg = document.getElementById("finalArtworkImg");
+    const completedSentenceList = document.getElementById("completedSentenceList");
+    const closeCompletionBtn = document.getElementById("closeCompletionBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+
+    // --- 4. INITIALIZE PALETTE UI ---
+    function initColorPalette() {
+      colorPaletteEl.innerHTML = "";
+
+      COLOR_SWATCHES.forEach((hex, index) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.ariaLabel = hex;
+        btn.className = `swatch-btn w-7 h-7 md:w-8 md:h-8 rounded-full border border-black/15 cursor-pointer ${index === 0 ? "active" : ""}`;
+        btn.style.backgroundColor = hex;
+
+        btn.addEventListener("click", () => {
+          selectColor(hex, btn);
+        });
+
+        colorPaletteEl.appendChild(btn);
+      });
+
+      // Custom Color Picker Swatch with SVG Palette Icon
+      const customWrapper = document.createElement("label");
+      customWrapper.ariaLabel = "Custom color";
+      customWrapper.className = "swatch-btn relative w-7 h-7 md:w-8 md:h-8 rounded-full border border-slate-300 cursor-pointer flex items-center justify-center overflow-hidden shadow-xs text-white";
+      customWrapper.style.background = "conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444)";
+
+      const svgIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svgIcon.setAttribute("viewBox", "0 0 24 24");
+      svgIcon.setAttribute("fill", "none");
+      svgIcon.setAttribute("stroke", "currentColor");
+      svgIcon.setAttribute("stroke-width", "2.4");
+      svgIcon.setAttribute("stroke-linecap", "round");
+      svgIcon.setAttribute("stroke-linejoin", "round");
+      svgIcon.setAttribute("class", "w-4 h-4 pointer-events-none drop-shadow");
+      svgIcon.innerHTML = '<path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>';
+
+      const colorInput = document.createElement("input");
+      colorInput.type = "color";
+      colorInput.value = "#0ea5e9";
+      colorInput.className = "opacity-0 absolute inset-0 w-full h-full cursor-pointer";
+
+      colorInput.addEventListener("input", (e) => {
+        selectColor(e.target.value, customWrapper);
+      });
+
+      customWrapper.appendChild(svgIcon);
+      customWrapper.appendChild(colorInput);
+      colorPaletteEl.appendChild(customWrapper);
+    }
+
+    function selectColor(hex, activeEl) {
+      state.color = hex;
+
+      if (state.tool === "eraser") {
+        setActiveTool("pencil");
+      }
+
+      document.querySelectorAll(".swatch-btn").forEach(el => el.classList.remove("active"));
+      if (activeEl) activeEl.classList.add("active");
+    }
+
+    // --- 5. TOOL & SIZE SELECTION ---
+    function setActiveTool(toolName) {
+      state.tool = toolName;
+      document.querySelectorAll(".tool-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tool === toolName);
+      });
+    }
+
+    document.querySelectorAll(".tool-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        setActiveTool(btn.dataset.tool);
+      });
+    });
+
+    document.querySelectorAll(".size-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.size = btn.dataset.size;
+        document.querySelectorAll(".size-btn").forEach(b => {
+          b.classList.remove("active", "bg-white", "text-slate-900", "shadow-sm");
+          b.classList.add("text-slate-600");
+        });
+        btn.classList.add("active", "bg-white", "text-slate-900", "shadow-sm");
+        btn.classList.remove("text-slate-600");
+      });
+    });
+
+    // --- 6. FUNCTIONAL FULLSCREEN TOGGLE ---
+    function isNativeFullscreen() {
+      return !!(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement
+      );
+    }
+
+    function updateFullscreenUI() {
+      const active = isNativeFullscreen() || state.pseudoFullscreen;
+      fsEnterIcon.classList.toggle("hidden", active);
+      fsExitIcon.classList.toggle("hidden", !active);
+
+      if (state.pseudoFullscreen && !isNativeFullscreen()) {
+        document.body.classList.add("fixed", "inset-0", "z-50");
+      } else {
+        document.body.classList.remove("fixed", "inset-0", "z-50");
+      }
+
+      // Allow layout to settle, then resize canvas preserving artwork
+      requestAnimationFrame(() => resizeCanvas(true));
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!isNativeFullscreen() && !state.pseudoFullscreen) {
+          const el = document.documentElement;
+          if (el.requestFullscreen) {
+            await el.requestFullscreen();
+          } else if (el.webkitRequestFullscreen) {
+            await el.webkitRequestFullscreen();
+          } else if (el.msRequestFullscreen) {
+            await el.msRequestFullscreen();
+          } else {
+            state.pseudoFullscreen = true;
+          }
+        } else {
+          state.pseudoFullscreen = false;
+          if (isNativeFullscreen()) {
+            if (document.exitFullscreen) {
+              await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              await document.webkitExitFullscreen();
+            } else if (document.msExitFullscreen) {
+              await document.msExitFullscreen();
+            }
+          }
+        }
+      } catch (_) {
+        // Fallback if sandboxed iframe blocks native fullscreen API
+        state.pseudoFullscreen = !state.pseudoFullscreen;
+      }
+      updateFullscreenUI();
+    }
+
+    fullscreenBtn.addEventListener("click", toggleFullscreen);
+    document.addEventListener("fullscreenchange", updateFullscreenUI);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenUI);
+
+    // --- 7. RESPONSIVE CANVAS SIZING (PRESERVING DRAWING) ---
+    function resizeCanvas(preserveContent = true) {
+      const rect = canvasWrapper.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+
+      let tempCanvas = null;
+      if (preserveContent && canvas.width > 0 && canvas.height > 0) {
+        tempCanvas = document.createElement("canvas");
+        tempCanvas.width = canvas.width;
+        tempCanvas.height = canvas.height;
+        tempCanvas.getContext("2d").drawImage(canvas, 0, 0);
+      }
+
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (tempCanvas) {
+        ctx.drawImage(
+          tempCanvas,
+          0, 0, tempCanvas.width, tempCanvas.height,
+          0, 0, rect.width, rect.height
+        );
+      }
+    }
+
+    window.addEventListener("resize", () => resizeCanvas(true));
+
+    // --- 8. UNDO SNAPSHOT MANAGEMENT ---
+    const MAX_UNDO_STEPS = 25;
+
+    function pushUndoSnapshot() {
+      try {
+        const snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        state.undoStack.push(snapshot);
+        if (state.undoStack.length > MAX_UNDO_STEPS) {
+          state.undoStack.shift();
+        }
+      } catch (_) {}
+    }
+
+    function undoLastStroke() {
+      if (state.undoStack.length === 0) return;
+      const previous = state.undoStack.pop();
+      ctx.putImageData(previous, 0, 0);
+    }
+
+    undoBtn.addEventListener("click", undoLastStroke);
+
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undoLastStroke();
+      }
+    });
+
+    // --- 9. REALISTIC BRUSH RENDERERS (Pencil, Crayon, Pen, Eraser) ---
+    function getPointerCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace("#", "");
+      const bigint = parseInt(clean, 16);
+      return {
+        r: (bigint >> 16) & 255,
+        g: (bigint >> 8) & 255,
+        b: bigint & 255
+      };
+    }
+
+    function drawBrushSegment(x0, y0, x1, y1) {
+      const baseWidth = BRUSH_SIZES[state.size][state.tool];
+
+      if (state.tool === "eraser") {
+        ctx.save();
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.strokeStyle = "rgba(0,0,0,1)";
+        ctx.lineWidth = baseWidth;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      if (state.tool === "pen") {
+        ctx.save();
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1.0;
+        ctx.strokeStyle = state.color;
+        ctx.lineWidth = baseWidth;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      if (state.tool === "pencil") {
+        const { r, g, b } = hexToRgb(state.color);
+        ctx.save();
+        ctx.globalCompositeOperation = "source-over";
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.72)`;
+        ctx.lineWidth = baseWidth;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+
+        const jitterX = (Math.random() - 0.5) * 0.9;
+        const jitterY = (Math.random() - 0.5) * 0.9;
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.28)`;
+        ctx.lineWidth = Math.max(0.8, baseWidth * 0.65);
+        ctx.beginPath();
+        ctx.moveTo(x0 + jitterX, y0 + jitterY);
+        ctx.lineTo(x1 + jitterX, y1 + jitterY);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      if (state.tool === "crayon") {
+        const { r, g, b } = hexToRgb(state.color);
+        const dist = Math.hypot(x1 - x0, y1 - y0);
+        const steps = Math.max(1, Math.ceil(dist / 1.5));
+
+        ctx.save();
+        ctx.globalCompositeOperation = "source-over";
+
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const cx = x0 + (x1 - x0) * t;
+          const cy = y0 + (y1 - y0) * t;
+
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.24)`;
+          ctx.beginPath();
+          ctx.arc(
+            cx + (Math.random() - 0.5) * 1.4,
+            cy + (Math.random() - 0.5) * 1.4,
+            baseWidth * 0.46,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+
+          const speckleCount = Math.floor(baseWidth * 1.4);
+          for (let s = 0; s < speckleCount; s++) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = Math.sqrt(Math.random()) * (baseWidth * 0.52);
+            const sx = cx + Math.cos(angle) * radius;
+            const sy = cy + Math.sin(angle) * radius;
+            const dotSize = 0.7 + Math.random() * 1.3;
+
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.35 + Math.random() * 0.45})`;
+            ctx.fillRect(sx, sy, dotSize, dotSize);
+          }
+        }
+        ctx.restore();
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      canvas.setPointerCapture(e.pointerId);
+
+      pushUndoSnapshot();
+      state.isDrawing = true;
+
+      const { x, y } = getPointerCoords(e);
+      state.lastX = x;
+      state.lastY = y;
+
+      drawBrushSegment(x, y, x + 0.1, y + 0.1);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!state.isDrawing) return;
+      const { x, y } = getPointerCoords(e);
+      drawBrushSegment(state.lastX, state.lastY, x, y);
+      state.lastX = x;
+      state.lastY = y;
+    });
+
+    function stopDrawing(e) {
+      if (!state.isDrawing) return;
+      state.isDrawing = false;
+      if (e && e.pointerId !== undefined) {
+        try {
+          canvas.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+      }
+    }
+
+    canvas.addEventListener("pointerup", stopDrawing);
+    canvas.addEventListener("pointercancel", stopDrawing);
+
+    // --- 10. CLEAR CANVAS FLOW ---
+    clearBtn.addEventListener("click", () => {
+      confirmModal.classList.remove("hidden");
+    });
+
+    cancelClearBtn.addEventListener("click", () => {
+      confirmModal.classList.add("hidden");
+    });
+
+    confirmClearBtn.addEventListener("click", () => {
+      pushUndoSnapshot();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confirmModal.classList.add("hidden");
+    });
+
+    // --- 11. GAME PROGRESSION & FLASHCARD FLOW ---
+    function renderProgressSegments() {
+      const total = shuffledSentences.length;
+      progressSegments.innerHTML = "";
+      for (let i = 0; i < total; i++) {
+        const seg = document.createElement("div");
+        seg.className = `h-full rounded-full transition-colors duration-300 ${
+          i <= currentPromptIndex ? "bg-indigo-500" : "bg-slate-200"
+        }`;
+        progressSegments.appendChild(seg);
+      }
+    }
+
+    function updateFlashcardUI() {
+      const total = shuffledSentences.length;
+      const currentSentence = shuffledSentences[currentPromptIndex];
+
+      renderProgressSegments();
+
+      sentenceContainer.classList.remove("animate-flash");
+      void sentenceContainer.offsetWidth;
+      sentenceText.innerHTML = formatSentenceWithHighlight(currentSentence);
+      sentenceContainer.classList.add("animate-flash");
+
+      const isLast = currentPromptIndex === total - 1;
+      nextIconArrow.classList.toggle("hidden", isLast);
+      nextIconCheck.classList.toggle("hidden", !isLast);
+
+      if (isLast) {
+        nextBtn.classList.replace("bg-emerald-500", "bg-amber-500");
+        nextBtn.classList.replace("hover:bg-emerald-600", "hover:bg-amber-600");
+      } else {
+        nextBtn.classList.replace("bg-amber-500", "bg-emerald-500");
+        nextBtn.classList.replace("hover:bg-amber-600", "hover:bg-emerald-600");
+      }
+    }
+
+    function exportCompositedWhiteCanvas() {
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = canvas.width;
+      exportCanvas.height = canvas.height;
+      const eCtx = exportCanvas.getContext("2d");
+
+      eCtx.fillStyle = "#faf9f6";
+      eCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+      eCtx.drawImage(canvas, 0, 0);
+
+      return exportCanvas.toDataURL("image/png");
+    }
+
+    function showCompletionScreen() {
+      finalArtworkImg.src = exportCompositedWhiteCanvas();
+
+      // Populate ONLY the 10 sentences (no numbers, headers, or extra text)
+      completedSentenceList.innerHTML = "";
+      shuffledSentences.forEach((sentence) => {
+        const li = document.createElement("li");
+        li.className = "bg-white px-3 py-2 rounded-xl border border-slate-200/80";
+        li.innerHTML = formatSentenceWithHighlight(sentence);
+        completedSentenceList.appendChild(li);
+      });
+
+      completionModal.classList.remove("hidden");
+    }
+
+    function handleNextPrompt() {
+      if (currentPromptIndex < shuffledSentences.length - 1) {
+        currentPromptIndex++;
+        updateFlashcardUI();
+      } else {
+        showCompletionScreen();
+      }
+    }
+
+    nextBtn.addEventListener("click", handleNextPrompt);
+
+    closeCompletionBtn.addEventListener("click", () => {
+      completionModal.classList.add("hidden");
+    });
+
+    // --- 12. DOWNLOAD ARTWORK & PLAY AGAIN ---
+    downloadBtn.addEventListener("click", () => {
+      const dataUrl = exportCompositedWhiteCanvas();
+      const link = document.createElement("a");
+      link.download = "preposition-scene.png";
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
+
+    function startNewRound() {
+      completionModal.classList.add("hidden");
+      shuffledSentences = shuffleArray(BASE_SENTENCES);
+      currentPromptIndex = 0;
+      state.undoStack = [];
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      updateFlashcardUI();
+    }
+
+    playAgainBtn.addEventListener("click", startNewRound);
+
+    // --- 13. BOOT APPLICATION ---
+    window.addEventListener("load", () => {
+      initColorPalette();
+      resizeCanvas(false);
+      startNewRound();
+    });
+  </script>
+</body>
+</html>
